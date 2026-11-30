@@ -117,5 +117,13 @@
     return error ? null : data;
   }
 
-  root.Net = { join, leave, peek, unpeek, send, setReady, setMeta, saveResult, fetchBoard, fetchH2H, connected: () => !!(ch && tracked) };
+  // Höchste Punktzahl aller Zeiten mit Name und Datum (für die Rekord-Tafel)
+  async function fetchTopScore() {
+    const c = client(); if (!c) return null;
+    const { data, error } = await c.from('yatzy_results').select('name,score,created_at')
+      .order('score', { ascending: false }).order('created_at', { ascending: true }).limit(1);
+    return error || !data || !data.length ? null : data[0];
+  }
+
+  root.Net = { join, leave, peek, unpeek, send, setReady, setMeta, saveResult, fetchBoard, fetchH2H, fetchTopScore, connected: () => !!(ch && tracked) };
 })(window);

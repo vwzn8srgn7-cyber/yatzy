@@ -23,7 +23,8 @@ Reine Browser-App ohne Build-Schritt, alles liegt direkt im Ordner:
 | `app.js` | Das ganze Spiel: Oberfläche, Spielablauf, Online-Raum, Gewinnerseite, Serie |
 | `scoring.js` + `scoring.test.js` | Punkteregeln und Tests (Bonus erst nach Einser bis Sechser) |
 | `dice3d.js` + `vendor/` | 3D-Würfel (three.js) |
-| `net.js` | Online-Anbindung an Supabase (Realtime, Rangliste speichern/lesen) |
+| `net.js` | Online-Anbindung an Supabase (Realtime, Rangliste speichern/lesen, Rekord mit Datum `fetchTopScore`) |
+| `net-local.js` | Lokales Test-Netz ohne Internet, nur aktiv wenn `config.js` leer ist (hier nie) |
 | `sfx.js` | Töne und Vibration |
 | `style.css` | Aussehen |
 | `sw.js`, `manifest.webmanifest`, Symbole | Offline-Zwischenspeicher und App-Installation |
@@ -32,14 +33,17 @@ Reine Browser-App ohne Build-Schritt, alles liegt direkt im Ordner:
 | `server.py` | Lokaler Testserver (läuft über `.claude/launch.json`, Name «yatzy», Port 5173) |
 | `.github/workflows/keepalive.yml` | Wochen-Ping, hält die kostenlose Datenbank wach |
 
-- **Spieler online:** feste Namen Vreni, Peter, Marco, Gast (Gast darf eigenen Namen). Raum «ENGADIN». Maximal 4. Wer während einer Runde beitritt, wartet in der Lobby (Warteliste) und spielt in der nächsten Runde mit.
-- **Serie:** nach jedem Online-Spiel ein Zwischenstand auf der Gewinnerseite, nach 4 Spielen das Fenster «Resultat nach 4 Spielen» (`SERIES_LEN` in `app.js`). Wird nicht in der Datenbank gespeichert. «Meiste Yatzys» zählt jedes «5 gleiche» beim Eintragen (Zähler `y` am Spieler), nur für dieses Resultat.
+- **Spieler online (nur online, kein Spiel am selben Gerät):** feste Namen Vreni, Peter, Marco, Gast. Gast heisst immer «Gast» und kommt **nie** in Rangliste, Resultate, Rekorde, Direktvergleich oder Serie (`isGuest` in `app.js`). Raum «ENGADIN». Maximal 4. Wer während einer Runde beitritt, wartet im Warteraum (Warteliste) und spielt in der nächsten Runde mit.
+- **Serie:** nach jedem Online-Spiel ein Zwischenstand auf der Gewinnerseite, nach 4 Spielen das Fenster «Resultat nach 4 Spielen» (`SERIES_LEN` in `app.js`). Wer weiterspielt, verlängert die Serie (Resultat nach Spiel 5, 6, …), bis man den Raum verlässt. Wird nicht in der Datenbank gespeichert. «Meiste Yatzys» zählt jedes «5 gleiche» beim Eintragen (Zähler `y` am Spieler), nur für dieses Resultat.
 - **Datenbank:** Supabase-Projekt `yatzy-online` (kostenlos), Tabelle `yatzy_results`, Ansichten `yatzy_leaderboard`, `yatzy_stats`, `yatzy_h2h`. Das Rezept zum Neuaufbau steht im Backup (`2-datenbank/aufbau.sql`).
-- **Spielfarben** Blau, Rot, Grün, Gelb stehen in `app.js` (`COLORS`, `LOGO_COLORS`) und in `style.css` (`--pc1…4`).
+- **Spielfarben** nach Namen: Vreni blau, Peter rot, Marco grün, Gast gold (`COLORS`, `colorOf`/`pcol` in `app.js`).
+- **Gestaltung «Sgraffito» (seit 30.11.2026, v103):** heller Kalkputz, dunkle Fensternische für die Würfel (Himmel nach Tageszeit, `?tod=night` zum Ansehen), Logo aus Würfelaugen, Klang Holz/Marimba (`sfx.js`), App-Symbol fotorealistischer Würfel mit Familienfarben. Momente: «X ist dran»-Band, Bonus-Medaillon, fünf Gleiche (fünf Würfel als Welle), ab 3 Runden vor Schluss «Endspurt» und brennende Spalte des Führenden. Entwickelt in der Kopie `Yatzy-Opus-Test-2` (dort auch die Geschichte aller Schritte).
+- **Punkte-Blasen:** feste Seite pro Feld (Einser links, Zweier rechts, …); zu viert als Kachel im Feld. Vorschau ohne Verbindung: `?vorschau=rechts` / `?vorschau=rechts4`.
 
 ## Testen im Browser (ohne die echte Rangliste zu berühren)
 
 - Lokal: `preview_start` mit Name «yatzy» (nie den Server per Bash starten). Handy-Grösse mit `resize_window` 390×780, danach wieder `desktop`.
+- **Auf dem Testserver (localhost, 127.…, 192.168.…) landet man automatisch im Testraum «PROBE»** (`LOCAL_HOST` in `app.js`), damit nie ein Testspiel in die echte Rangliste kommt. Auf GitHub gilt das nicht.
 - URL-Parameter: `?testroom=NAME` (eigener Raum, keine Einträge in der Rangliste), `?cid=ID` (eigene Geräte-ID, für mehrere Tabs), `?serie=N` (Serienlänge), `?splash=N`.
 - Spielzustände zum Anschauen kann man in `localStorage` unter `yatzy-state-v1` setzen (Phase `game`/`over`, Spieler mit `scores`, bei Online `online: {room, name, slot}`); danach neu laden. Nach dem Test den Eintrag wieder entfernen.
 - Mehrere Geräte nachstellen: zweiter Tab auf `127.0.0.1` statt `localhost` (getrennter Speicher), gleicher `?testroom`.
@@ -47,7 +51,7 @@ Reine Browser-App ohne Build-Schritt, alles liegt direkt im Ordner:
 
 ## Stolpersteine auf dem iPhone
 
-- **Statusleiste:** durchsichtig (`black-translucent`) mit 7 pt Zusatzabstand. iOS rechnet die Fensterhöhe manchmal zu klein; mit fester Höhe nachzuhelfen machte es schlimmer. Rückweg zum weissen Rand steht in der Notiz «statusleiste-gruen-oder-weiss» (Commit 9d6c0cf).
+- **Statusleiste:** seit v103 `default` (dunkle Uhr auf hellem Grund, gleiche Farbe wie das Spiel). Die Seite ist fest am Bildschirm verankert (`body { position: fixed }` plus Zurückspringen in `app.js`), weil iOS sie sonst manchmal nach oben verschob. Neu-Setzen des Home-Bildschirm-Symbols nötig, damit die Statusleiste wirkt.
 - **Vibration** geht nur über durchsichtige `input[switch]`-Schalter unter den Tasten (`hz`).
 - **Neuzeichnen:** `render()` baut die Seite bei jedem Antippen neu. Darum bleiben die Spieler-Avatare (`.players`) als Element erhalten, solange sich an ihnen nichts ändert, und die Gewinnerseite (`.win`) wird nicht neu aufgebaut. Das nicht wieder kaputt machen (sonst flackern Fotos und Puls).
 - Punkte-Blasen erscheinen erst, wenn die 3D-Würfel liegen (Ereignis `dice3d-settled`).

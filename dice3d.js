@@ -47,7 +47,7 @@ import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 400);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8fb79a, 1.05));
+  scene.add(new THREE.HemisphereLight(0xfff6ea, 0x6d6252, 1.1));
   const sun = new THREE.DirectionalLight(0xffffff, 2.1);
   sun.position.set(-3, 14, 4);
   scene.add(sun);
@@ -60,12 +60,12 @@ import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
     const g = c.getContext('2d');
     g.scale(2, 2);
     const bg = g.createLinearGradient(0, 0, 256, 256);
-    if (held) { bg.addColorStop(0, '#fffbb8'); bg.addColorStop(1, '#ecdf5c'); } else { bg.addColorStop(0, '#fffefa'); bg.addColorStop(1, '#e4e1d3'); }
+    if (held) { bg.addColorStop(0, '#fbe7b4'); bg.addColorStop(1, '#e2bd6a'); } else { bg.addColorStop(0, '#fbf8f1'); bg.addColorStop(1, '#e6dccb'); }
     g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
     PIPS[n].forEach(([x, y]) => {
-      const px = x * 256, py = y * 256, r = 29;
+      const px = x * 256, py = y * 256, r = 28;
       const dent = g.createRadialGradient(px - 7, py - 7, 2, px, py, r);
-      dent.addColorStop(0, '#2c2c2c'); dent.addColorStop(1, '#000');
+      dent.addColorStop(0, '#3a4046'); dent.addColorStop(1, '#16191c');
       g.fillStyle = dent; g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill();
       g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 3.5; g.beginPath(); g.arc(px, py, r + 2, 0, Math.PI * 2); g.stroke();
     });
@@ -96,8 +96,8 @@ import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
     return tex;
   }
   const sq = (u, v) => Math.pow(Math.pow(Math.abs(u), 4) + Math.pow(Math.abs(v), 4), 0.25);
-  const glowTex = alphaTexture(128, [205, 255, 70], (u, v) => 0.92 * (1 - smooth(0.66, 1, sq(u, v))));
-  const shadowTex = alphaTexture(128, [0, 0, 0], (u, v) => 0.62 * (1 - smooth(0.42, 0.98, sq(u, v))));
+  const glowTex = alphaTexture(128, [255, 196, 96], (u, v) => 0.85 * (1 - smooth(0.62, 1, sq(u, v))));
+  const shadowTex = alphaTexture(128, [0, 0, 0], (u, v) => 0.85 * (1 - smooth(0.42, 0.98, sq(u, v))));
 
   const UP = new THREE.Vector3(0, 1, 0);
   const Z_AXIS = new THREE.Vector3(0, 0, 1);
@@ -218,6 +218,15 @@ import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 
   // maske[i] = true: Würfel i wird neu geworfen und landet auf werte[i]
   function roll(values, mask) {
+    // App im Hintergrund (Bildschirm aus, anderes Programm): keine Animation, die Würfel liegen sofort
+    if (document.hidden) {
+      dice.forEach((d) => { d.roll = null; });
+      if (mode === 'rolling') mode = 'idle';
+      dice.forEach((d, i) => { if (mask[i] && values[i]) { d.mesh.visible = false; d.value = 0; } applyOne(d, values[i], mask[i] ? false : d.held); });
+      requestRender();
+      setTimeout(() => window.dispatchEvent(new Event('dice3d-settled')), 0);
+      return;
+    }
     const loose = dice.filter((d, i) => mask[i] && values[i]);
     dice.forEach((d, i) => { if (!(mask[i] && values[i])) applyOne(d, values[i], d.held); });
     if (!loose.length) { requestRender(); return; }
@@ -306,6 +315,10 @@ import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
   canvas.addEventListener('webglcontextrestored', () => requestRender());
   window.addEventListener('resize', fit);
+  // Wird die App mitten im Wurf in den Hintergrund geschickt: Wurf sofort fertig, damit nichts hängen bleibt
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && mode === 'rolling') { clock = rollEnd + 1; cancelAnimationFrame(rafId); rafId = 0; last = performance.now(); loop(performance.now()); }
+  });
 
   // Bildschirmposition und Radius jedes sichtbaren Würfels (für die Vibrations-Schalter über den Würfeln)
   function rects() {

@@ -1,5 +1,5 @@
-const CACHE = 'yatzy-v81';
-const FILES = ['./', 'index.html', 'style.css?v=81', 'scoring.js?v=81', 'sfx.js?v=81', 'config.js?v=81', 'net.js?v=81', 'dice3d.js?v=81', 'vendor/three.module.min.js?v=81', 'vendor/RoundedBoxGeometry.js', 'fonts/nunito-latin.woff2', 'avatars/vreni.webp', 'avatars/peter.webp', 'avatars/marco.webp', 'app.js?v=81', 'manifest.webmanifest', 'icon.svg'];
+const CACHE = 'yatzy-v103';
+const FILES = ['./', 'index.html', 'style.css?v=103', 'scoring.js?v=103', 'sfx.js?v=103', 'config.js?v=103', 'net.js?v=103', 'net-local.js?v=103', 'dice3d.js?v=103', 'vendor/three.module.min.js?v=103', 'vendor/RoundedBoxGeometry.js', 'fonts/nunito-latin.woff2', 'avatars/vreni.webp', 'avatars/peter.webp', 'avatars/marco.webp', 'app.js?v=103', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -10,6 +10,7 @@ self.addEventListener('activate', (e) => {
 // Netzwerk zuerst (damit Updates ankommen), Cache als Offline-Fallback
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).pathname.includes('/relay/')) return;   // Leitung des lokalen Test-Netzes nie zwischenspeichern
   e.respondWith(fetch(e.request).then((r) => {
     const copy = r.clone();
     caches.open(CACHE).then((c) => c.put(e.request, copy));
