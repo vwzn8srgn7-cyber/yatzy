@@ -440,7 +440,7 @@
     clearFx();
     save(); render();
     snapshotBest();
-    setTimeout(() => { if (state.gameId === m.gameId && state.phase === 'game' && state.rollsLeft === 3 && state.current === 0) showHandoff(0, true); }, 300);
+    setTimeout(() => { if (state.gameId === m.gameId && state.phase === 'game' && state.rollsLeft === 3 && state.current === 0) showHandoff(0); }, 300);
   }
 
   function onNetMsg(m) {
@@ -731,7 +731,6 @@
     app.innerHTML = `
       <div class="setup">
         ${topBar(fresh)}
-        <div class="orn"></div>
         <section class="panel who-card">
           <h3 class="eyebrow">Wer bist du?</h3>
           <div class="who">${[0, 1, 2, 3].map((i) => whoTile(i, slot)).join('')}</div>
@@ -773,7 +772,6 @@
     app.innerHTML = `
       <div class="setup lobby">
         ${topBar(false, false)}
-        <div class="orn"></div>
         <section class="panel lobby-card">
           <div class="bt"><h3 class="eyebrow">${running ? 'Spielraum' : 'Warteraum'}</h3><span class="eyebrow cnt">${Math.min(lobby.length, 4)} von 4</span></div>
           <div class="lplayers">${rows || '<div class="bempty">Verbinde …</div>'}</div>
@@ -868,7 +866,7 @@
     const bubIn = bk && bk !== bubKey; bubKey = bk;
 
     const header = `<div class="row hd" style="--n:${cols}"><span></span>${state.players.map((_, i) => `<span class="c ${i === state.current ? 'act' : ''}" style="--pc:${pcol(i)}"></span>`).join('')}${pad('<span class="c" style="background:none"></span>')}</div>`;
-    // Endspurt: ab 3 Runden vor Schluss brennt die Spalte des Führenden (bei Gleichstand alle Führenden)
+    // Endspurt: ab 3 Runden vor Schluss brennt unten das Total des Führenden (bei Gleichstand alle Führenden)
     const roundsLeft = CATEGORIES.length - Math.min(...state.players.map((p) => Object.keys(p.scores).length));
     const tots = state.players.map((p) => total(p.scores)), topT = Math.max(...tots);
     const hot = n > 1 && state.phase === 'game' && roundsLeft <= FINAL_ROUNDS && topT > 0 && Date.now() >= fireHoldUntil ? tots.map((t, i) => (t === topT ? i : -1)).filter((i) => i >= 0) : [];
@@ -877,8 +875,8 @@
     const ignite = lastHot === '' && !!hotKey;   // Feuer entfacht gerade: von unten aufsteigen lassen
     lastHot = hotKey;
     const now = Date.now() / 1000, dl = (dur, off = 0) => `-${((now + off) % dur).toFixed(2)}s`;   // Bewegung läuft beim Neuzeichnen nahtlos weiter
-    const fire = hot.map((i) => `<div class="fire-rim ${ignite ? 'ignite' : ''}" style="--i:${i};--cols:${cols}"></div><div class="fire ${i === cols - 1 ? 'edge' : ''} ${ignite ? 'ignite' : ''}" style="--i:${i};--cols:${cols}">
-        ${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<b style="left:${12 + ((k * 37) % 76)}%;animation-duration:${(2.6 + (k % 3) * 0.5).toFixed(1)}s;animation-delay:${dl(2.6 + (k % 3) * 0.5, k * 0.9)}"></b>`).join('')}
+    const fire = hot.map((i) => `<div class="fire ${i === cols - 1 ? 'edge' : ''} ${ignite ? 'ignite' : ''}" style="--i:${i};--cols:${cols}">
+        ${[0, 1, 2, 3, 4].map((k) => `<b style="left:${12 + ((k * 37) % 76)}%;animation-duration:${(2.6 + (k % 3) * 0.5).toFixed(1)}s;animation-delay:${dl(2.6 + (k % 3) * 0.5, k * 0.9)}"></b>`).join('')}
         <div class="flames">${[0, 1, 2, 3, 4, 5].map((k) => `<i style="animation-delay:${dl(0.9, k * 0.31)}"></i>`).join('')}</div></div>`).join('');
     const up = upperSum(cur.scores);
     const meter = `<span class="meter ${up >= BONUS_THRESHOLD ? 'full' : ''}"><i style="width:${Math.min(100, Math.round((100 * up) / BONUS_THRESHOLD))}%"></i></span>`;
@@ -1029,7 +1027,6 @@
       <h2>Pause</h2>
       <div class="sub">Runde ${rounds} von ${CATEGORIES.length}</div>
       <div class="progress">${CATEGORIES.map((_, k) => `<i class="${k < rounds - 1 ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="orn"></div>
       <button class="mi" id="pm-sound" data-silent>${soundIcon()}<span>Ton und Vibration</span><i class="tgl ${Sfx.isOn() ? 'on' : ''}"></i></button>
       <button class="mi danger" id="pm-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h10"/></svg><span>Spiel verlassen</span></button>
       <button class="cta" id="pm-back">Weiterspielen</button>`;
@@ -1156,7 +1153,7 @@
     el.className = 'win';
     el.dataset.gid = String(state.gameId);
     el.innerHTML = `<div class="w-rays"></div><div class="petals">${petals}</div>
-      <button class="icon-btn w-home" id="wmenu" aria-label="Zur Startseite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10.5V20h4.5v-5.5h3V20H18v-9.5"/></svg></button>
+      <button class="w-end" id="wmenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h10"/></svg>Beenden</button>
       <div class="w-hero">
         <div class="medals n${tie ? tops.length : 1}">${(tie ? tops : [w]).map(medal).join('')}</div>
         <div class="ribbon${tie ? ' tie' : ''}">${solo ? 'Geschafft' : tie ? 'Unentschieden' : 'Gewonnen'}</div>
@@ -1250,18 +1247,19 @@
   let yatzyRolled = null;     // fünf Gleiche gewürfelt: Platz des Spielers, Feier sobald die Würfel liegen
 
   // Spielerwechsel: Band in der Farbe des nächsten Spielers
-  function showHandoff(i, first = false) {
+  // Spielerwechsel: in der Mitte erscheint kurz nur der runde Avatar dessen, der jetzt dran ist
+  function showHandoff(i) {
     document.querySelectorAll('.handoff,.my-turn:not([data-keep])').forEach((e) => e.remove());
     const p = state.players[i];
     if (!p) return;
-    const me = p.id === myId;
     const el = document.createElement('div');
-    el.className = 'handoff' + (me ? ' me' : '');
+    el.className = 'handoff' + (p.id === myId ? ' me' : '');
     el.style.setProperty('--pc', pcol(i));
-    el.innerHTML = `${avatar(p, i)}<div class="ho-t"><b>${me ? 'Du bist dran' : h(p.name)}</b><span>${me ? (first ? 'Du beginnst' : 'Würfle!') : first ? 'beginnt' : 'ist dran'}</span></div>`;
+    el.setAttribute('aria-label', p.id === myId ? 'Du bist dran' : `${p.name} ist dran`);
+    el.innerHTML = avatar(p, i, 'ho-av');
     document.body.appendChild(el);
     if (!Sfx.quiet()) Sfx.turn();
-    setTimeout(() => el.remove(), 1450);
+    setTimeout(() => el.remove(), 1500);
   }
 
   // Endspurt: kurze Notiz, dass nur noch 3 Runden zu spielen sind

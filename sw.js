@@ -1,5 +1,5 @@
-const CACHE = 'yatzy-v103';
-const FILES = ['./', 'index.html', 'style.css?v=103', 'scoring.js?v=103', 'sfx.js?v=103', 'config.js?v=103', 'net.js?v=103', 'net-local.js?v=103', 'dice3d.js?v=103', 'vendor/three.module.min.js?v=103', 'vendor/RoundedBoxGeometry.js', 'fonts/nunito-latin.woff2', 'avatars/vreni.webp', 'avatars/peter.webp', 'avatars/marco.webp', 'app.js?v=103', 'manifest.webmanifest', 'icon.svg'];
+const CACHE = 'yatzy-v104';
+const FILES = ['./', 'index.html', 'style.css?v=104', 'scoring.js?v=104', 'sfx.js?v=104', 'config.js?v=104', 'net.js?v=104', 'net-local.js?v=104', 'dice3d.js?v=104', 'vendor/three.module.min.js?v=104', 'vendor/RoundedBoxGeometry.js', 'fonts/nunito-latin.woff2', 'avatars/vreni.webp', 'avatars/peter.webp', 'avatars/marco.webp', 'app.js?v=104', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
