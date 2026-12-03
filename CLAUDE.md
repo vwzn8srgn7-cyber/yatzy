@@ -53,6 +53,7 @@ Reine Browser-App ohne Build-Schritt, alles liegt direkt im Ordner:
 
 - **Statusleiste:** seit v103 `default` (dunkle Uhr auf hellem Grund, gleiche Farbe wie das Spiel). Die Seite ist fest am Bildschirm verankert (`body { position: fixed }` plus Zurückspringen in `app.js`), weil iOS sie sonst manchmal nach oben verschob. Neu-Setzen des Home-Bildschirm-Symbols nötig, damit die Statusleiste wirkt.
 - **Vibration** geht nur über durchsichtige `input[switch]`-Schalter unter den Tasten (`hz`).
+- **Fotos ohne Aufblitzen (v107):** Avatar-Fotos sind `<img decoding="sync">` (nicht Hintergrundbild) und liegen zusätzlich unsichtbar auf der Seite bereit. Der Warteraum erneuert beim Aktualisieren nur geänderte Zeilen (`patchLobbyCard`), das Logo hüpft nur beim Betreten. Der Avatar beim Spielerwechsel erscheint erst mit fertigem Foto.
 - **Neuzeichnen:** `render()` baut die Seite bei jedem Antippen neu. Darum bleiben die Spieler-Avatare (`.players`) als Element erhalten, solange sich an ihnen nichts ändert, und die Gewinnerseite (`.win`) wird nicht neu aufgebaut. Das nicht wieder kaputt machen (sonst flackern Fotos und Puls).
 - Punkte-Blasen erscheinen erst, wenn die 3D-Würfel liegen (Ereignis `dice3d-settled`).
 

@@ -76,12 +76,17 @@
   const PHOTOS = { Vreni: 'avatars/vreni.webp', Peter: 'avatars/peter.webp', Marco: 'avatars/marco.webp' };
   // Fotos schon vorab laden und decodieren, damit die Avatare beim Neuzeichnen nicht kurz weiss aufblitzen
   const photoCache = Object.values(PHOTOS).map((u) => { const im = new Image(); im.src = u; im.decode && im.decode().catch(() => {}); return im; });
+  // Die Fotos zusätzlich unsichtbar auf der Seite halten: so bleiben sie fertig vorbereitet, und neue Avatare erscheinen ohne leeren Kreis
+  (() => { const keep = document.createElement('div'); keep.setAttribute('aria-hidden', 'true');
+    keep.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1';
+    Object.values(PHOTOS).forEach((u) => { const im = new Image(); im.src = u; im.alt = ''; im.width = 1; im.height = 1; keep.appendChild(im); });
+    document.body.appendChild(keep); })();
   const photoOf = (name) => PHOTOS[Object.keys(PHOTOS).find((k) => k.toLowerCase() === String(name || '').trim().toLowerCase())];
   // Farbe nach gewähltem Namen (Platz): Vreni immer blau, Peter rot, Marco grün, Gast gold – auf allen Geräten gleich
   const colorOf = (p, i) => COLORS[p && p.slot >= 0 && p.slot < 4 ? p.slot : i % 4];
   const pcol = (i) => colorOf(state.players && state.players[i], i);
   const avatar = (p, i, cls = '') => photoOf(p.name)
-    ? `<div class="avatar photo ${cls}" style="--pc:${colorOf(p, i)};background-image:url(${photoOf(p.name)})"></div>`
+    ? `<div class="avatar photo ${cls}" style="--pc:${colorOf(p, i)}"><img class="av-img" src="${photoOf(p.name)}" alt="" decoding="sync" draggable="false"></div>`   // als Bild, das erst fertig erscheint (kein leerer Kreis)
     : `<div class="avatar ${cls}" style="--pc:${colorOf(p, i)}">${h(initial(p))}</div>`;
   // Gast spielt mit, kommt aber nie in Rangliste, Rekorde, Statistik oder Serien-Auswertung (nur Vreni, Peter, Marco)
   const isGuest = (p) => !!p && (p.slot === 3 || /^\s*gast\s*$/i.test(p.name || ''));
@@ -406,7 +411,7 @@
     clearFx();
     lobby = []; onlineIds = new Set(); offSince = 0;
     setupError = msg || '';
-    justRolled = []; busy = false; pendingRoll = null; yatzyRolled = null; setupDrawn = false;
+    justRolled = []; busy = false; pendingRoll = null; yatzyRolled = null; setupDrawn = false; lobbyDrawn = false;
     state = { phase: 'setup' };
     save(); render();
   }
@@ -540,6 +545,7 @@
     const name = ONLINE_NAMES[slot];
     setupError = '';
     state = { phase: 'lobby', online: { room: ROOM, name, slot } };
+    lobbyDrawn = false;
     save(); render();
     connectOnline();
   }
@@ -700,6 +706,7 @@
   }
 
   let setupDrawn = false;   // Logo nur beim ersten Mal mit Bewegung zeigen
+  let lobbyDrawn = false;   // im Warteraum: Logo beim Betreten mit Bewegung, danach ruhig (er zeichnet sich oft neu)
   const topBar = (fresh, share = true) => `<div class="s-top"><div class="hero ${fresh ? '' : 'still'}">${wordmark()}</div>
     ${share ? '<button class="icon-btn" id="share" aria-label="Link teilen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M6 11H5.5A1.5 1.5 0 0 0 4 12.5v6A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H18"/></svg></button>' : ''}
     <button class="icon-btn" id="snd" aria-label="Ton an/aus">${soundIcon()}</button></div>`;
@@ -756,33 +763,69 @@
     const waitOrder = inLobby.filter((p) => p.ready).sort((x, y) => x.ts - y.ts);
     const me = lobby.find((p) => p.id === myId);
     const iReady = !!(me && me.ready);
-    const row = (p, tag, cls = '') => `<div class="lrow ${cls}">${avatar(p, p.slot)}<span class="nm">${h(p.name)}${p.id === myId ? '<em>du</em>' : ''}</span>${tag}</div>`;
+    const row = (p, tag, cls = '') => `<div class="lrow ${cls}" data-key="${h(p.id)}" data-sig="${h(p.name)}|${p.slot}">${avatar(p, p.slot)}<span class="nm">${h(p.name)}${p.id === myId ? '<em>du</em>' : ''}</span>${tag}</div>`;
     const shown = running ? lobby : inLobby.slice(0, 4);
     const rows = running
       ? playing.map((p) => row(p, '<span class="tag play">spielt</span>')).join('')
         + inLobby.map((p) => row(p, p.ready ? `<span class="tag on">Warteliste ${waitOrder.indexOf(p) + 1}</span>` : '<span class="tag">wartet</span>', p.ready ? 'ready' : '')).join('')
       : shown.map((p) => row(p, p.ready ? '<span class="tag on">bereit ✓</span>' : '<span class="tag">noch nicht bereit</span>', p.ready ? 'ready' : '')).join('')
-        + Array.from({ length: Math.max(0, 4 - shown.length) }, () => '<div class="lrow free"><span class="slot-free"></span><span class="nm">frei</span></div>').join('');
+        + Array.from({ length: Math.max(0, 4 - shown.length) }, (_, k) => `<div class="lrow free" data-key="frei${k}" data-sig="frei"><span class="slot-free"></span><span class="nm">frei</span></div>`).join('');
     const hint = netStatus
       || (running
         ? (iReady ? 'Du bist auf der Warteliste. Sobald die Runde vorbei ist und jemand «Nochmals spielen» tippt, bist du dabei.'
           : 'Gerade läuft eine Runde. Tippe unten: Du kommst auf die Warteliste und spielst die nächste Runde mit.')
         : inLobby.length < 2 ? 'Warte auf Mitspieler. Es braucht mindestens zwei.'
           : iReady ? 'Das Spiel startet, sobald alle bereit sind.' : 'Tippe auf «Ich bin bereit». Das Spiel startet, sobald alle bereit sind.');
-    app.innerHTML = `
-      <div class="setup lobby">
-        ${topBar(false, false)}
-        <section class="panel lobby-card">
+    const card = `<section class="panel lobby-card">
           <div class="bt"><h3 class="eyebrow">${running ? 'Spielraum' : 'Warteraum'}</h3><span class="eyebrow cnt">${Math.min(lobby.length, 4)} von 4</span></div>
           <div class="lplayers">${rows || '<div class="bempty">Verbinde …</div>'}</div>
           <p class="lhint">${h(hint)}</p>
-        </section>
-        <button class="cta ${iReady ? 'dark' : ''}" id="oready" ${me ? '' : 'disabled'}>${running ? (iReady ? 'Auf der Warteliste ✓' : 'Auf die Warteliste') : iReady ? 'Bereit ✓' : 'Ich bin bereit'}${iReady ? '<small>Tippen zum Abbrechen</small>' : ''}</button>
+        </section>`;
+    const ready = `<button class="cta ${iReady ? 'dark' : ''}" id="oready" ${me ? '' : 'disabled'}>${running ? (iReady ? 'Auf der Warteliste ✓' : 'Auf die Warteliste') : iReady ? 'Bereit ✓' : 'Ich bin bereit'}${iReady ? '<small>Tippen zum Abbrechen</small>' : ''}</button>`;
+    const lobbyEl = app.querySelector('.setup.lobby');
+    if (lobbyDrawn && lobbyEl) {
+      // Warteraum steht schon: nur Liste und Knopf erneuern, das Logo (und seine Bewegung) bleibt unberührt
+      const c = lobbyEl.querySelector('.lobby-card'), r = lobbyEl.querySelector('#oready');
+      patchLobbyCard(c, card);
+      if (r.outerHTML.replace(/<input[^>]*>/g, '') !== ready) r.outerHTML = ready;
+    } else {
+      app.innerHTML = `
+      <div class="setup lobby">
+        ${topBar(true, false)}
+        ${card}
+        ${ready}
         <button class="ghost" id="oleave">Verlassen</button>
       </div>`;
-    wireSound();
-    document.getElementById('oleave').onclick = () => leaveRoom();
+      wireSound();
+      document.getElementById('oleave').onclick = () => leaveRoom();
+      lobbyDrawn = true;
+    }
     document.getElementById('oready').onclick = () => Net.setReady(!iReady);
+  }
+
+  // Warteraum aktualisieren, ohne Bestehendes neu zu bauen: wer schon da ist, bleibt als Zeile stehen (Foto flackert nicht),
+  // nur Text und Markierung werden angepasst; neue Zeilen werden eingeblendet, verschwundene entfernt.
+  function patchLobbyCard(c, html) {
+    const tmp = document.createElement('div'); tmp.innerHTML = html;
+    const nc = tmp.firstElementChild;
+    ['.bt', '.lhint'].forEach((sel) => { const o = c.querySelector(sel), n = nc.querySelector(sel); if (o && n && o.innerHTML !== n.innerHTML) o.replaceWith(n); });
+    const box = c.querySelector('.lplayers'), nbox = nc.querySelector('.lplayers');
+    if (!box || !nbox) { c.replaceWith(nc); return; }
+    const old = new Map([...box.children].filter((e) => e.dataset.key).map((e) => [e.dataset.key, e]));
+    const next = [...nbox.children].map((n) => {
+      const o = old.get(n.dataset.key);
+      if (!o || o.dataset.sig !== n.dataset.sig) return n;   // neu (oder anderer Name): frisch einblenden
+      old.delete(n.dataset.key);
+      o.className = n.className + ' still';
+      const on = o.querySelector('.nm'), nn = n.querySelector('.nm');
+      if (on && nn && on.innerHTML !== nn.innerHTML) on.innerHTML = nn.innerHTML;
+      const ot = o.querySelector('.tag'), nt = n.querySelector('.tag');
+      if (ot && nt) { if (ot.outerHTML !== nt.outerHTML) ot.replaceWith(nt); } else if (nt) o.appendChild(nt); else if (ot) ot.remove();
+      return o;
+    });
+    // nur einfügen oder entfernen, was sich geändert hat; bestehende Zeilen bleiben, wo sie sind
+    next.forEach((e, k) => { if (box.children[k] !== e) box.insertBefore(e, box.children[k] || null); });
+    while (box.children.length > next.length) box.lastElementChild.remove();
   }
 
   function dieHTML(v, i) {
@@ -1257,9 +1300,19 @@
     el.style.setProperty('--pc', pcol(i));
     el.setAttribute('aria-label', p.id === myId ? 'Du bist dran' : `${p.name} ist dran`);
     el.innerHTML = avatar(p, i, 'ho-av');
-    document.body.appendChild(el);
-    if (!Sfx.quiet()) Sfx.turn();
-    setTimeout(() => el.remove(), 1500);
+    let shown = false;
+    const show = () => {   // erst zeigen, wenn das Foto fertig vorbereitet ist (sonst sieht man kurz einen leeren Kreis)
+      if (shown) return; shown = true;
+      document.querySelectorAll('.handoff').forEach((e) => e.remove());
+      document.body.appendChild(el);
+      if (!Sfx.quiet()) Sfx.turn();
+      setTimeout(() => el.remove(), 1500);
+    };
+    const url = photoOf(p.name);
+    if (!url) { show(); return; }
+    const im = el.querySelector('.av-img');
+    (im && im.decode ? im.decode() : Promise.resolve()).catch(() => {}).then(show);
+    setTimeout(show, 300);   // Sicherung, falls das Vorbereiten hängt
   }
 
   // Endspurt: kurze Notiz, dass nur noch 3 Runden zu spielen sind
